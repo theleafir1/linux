@@ -45,6 +45,10 @@ do {                                                             \
 
 int ndlc_open(struct llt_ndlc *ndlc)
 {
+	/* raw NCI reads the boot notification while reset is released */
+	if (ndlc->raw_nci)
+		ndlc->powered = 1;
+
 	/* toggle reset pin */
 	ndlc->ops->enable(ndlc->phy_id);
 	ndlc->powered = 1;

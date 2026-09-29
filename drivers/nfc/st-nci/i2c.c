@@ -29,6 +29,7 @@
 
 #define ST_NCI_I2C_MIN_SIZE 4   /* PCB(1) + NCI Packet header(3) */
 #define ST_NCI_NCI_HDR_SIZE 3   /* raw NCI: MT/PBF/GID + OID + len */
+#define ST_NCI_IDLE_BYTE 0x7e /* first read byte when the controller is idle (observed) */
 #define ST_NCI_I2C_MAX_SIZE 250 /* req 4.2.1 */
 
 enum st_nci_i2c_proto {
@@ -84,6 +85,15 @@ static int st_nci_i2c_enable(void *phy_id)
 		gpiod_set_value(phy->gpiod_reset, 0);
 	else
 		gpiod_set_value(phy->gpiod_reset, 1);
+
+	/*
+	 * Raw NCI: read the boot CORE_RESET_NTF now, so that it is not taken
+	 * as the answer to the CORE_RESET_CMD sent afterwards.
+	 */
+	if (phy->raw_nci && !phy->irq_active) {
+		phy->irq_active = true;
+		enable_irq(phy->i2c_dev->irq);
+	}
 	usleep_range(80000, 85000);
 
 	if (phy->ndlc->powered == 0 && phy->irq_active == 0) {
@@ -145,6 +155,7 @@ static int st_nci_i2c_read(struct st_nci_i2c_phy *phy,
 {
 	int r;
 	u8 len;
+	int idle;
 	u8 buf[ST_NCI_I2C_MAX_SIZE];
 	struct i2c_client *client = phy->i2c_dev;
 
@@ -156,6 +167,27 @@ static int st_nci_i2c_read(struct st_nci_i2c_phy *phy,
 		}
 		if (r != ST_NCI_NCI_HDR_SIZE)
 			return -EREMOTEIO;
+
+		/*
+		 * 0x7e is idle filler. It can also precede a real frame, in
+		 * which case this read already holds the start of the header:
+		 * drop the filler and read the rest, do not discard the read.
+		 */
+		for (idle = 0; idle < ST_NCI_NCI_HDR_SIZE; idle++)
+			if (buf[idle] != ST_NCI_IDLE_BYTE)
+				break;
+
+		if (idle == ST_NCI_NCI_HDR_SIZE)
+			return -ENODATA;
+
+		if (idle) {
+			memmove(buf, buf + idle, ST_NCI_NCI_HDR_SIZE - idle);
+			r = i2c_master_recv(client,
+					    buf + ST_NCI_NCI_HDR_SIZE - idle,
+					    idle);
+			if (r != idle)
+				return -EREMOTEIO;
+		}
 
 		len = buf[2];
 		if (len > ST_NCI_I2C_MAX_SIZE) {
@@ -247,7 +279,7 @@ static irqreturn_t st_nci_irq_thread_fn(int irq, void *phy_id)
 	}
 
 	r = st_nci_i2c_read(phy, &skb);
-	if (r == -EREMOTEIO || r == -ENOMEM || r == -EBADMSG)
+	if (r == -EREMOTEIO || r == -ENOMEM || r == -EBADMSG || r == -ENODATA)
 		return IRQ_HANDLED;
 
 	ndlc_recv(phy->ndlc, skb);
