@@ -289,6 +289,13 @@ config QCOM_PBS
 	  This module provides the APIs to the client drivers that wants to send the
 	  PBS trigger event to the PBS RAM.
 
+config QCOM_OPLUS_SENSOR_DEVINFO
+	tristate "OPLUS sensor description for the sensor DSP"
+	depends on QCOM_SMEM && OF
+	help
+	  Fill the SMEM item that describes the fitted sensors on OPLUS
+	  devices. Without it the sensor DSP firmware skips some of them.
+
 endif
 
 # Options selected by other drivers from different subsystems must be outside
