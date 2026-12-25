@@ -157,6 +157,97 @@
 		};
 	};
 
+	/* Sensor description for the sensor DSP, from the vendor DT */
+	oplus-sensor {
+		compatible = "oplus,sensor-devinfo";
+		als-row-coe = <110>;
+
+		gsensor@0 {
+			sensor-name = <0x80>;
+			sensor-direction = <7>;
+			sensor-index = <0>;
+			sensor-type = <0>;
+		};
+
+		gsensor@1 {
+			sensor-name = <0x04>;
+			sensor-direction = <3>;
+			sensor-index = <1>;
+			sensor-type = <0>;
+		};
+
+		msensor@0 {
+			sensor-name = <0x01>;
+			sensor-direction = <0>;
+			sensor-index = <0>;
+			sensor-type = <2>;
+			parameter-number = <18>;
+			soft-mag-parameter = <9952 0 926 0 308 0 1316 0 6893 0 5 1 649 0 1665 1 9370 0>;
+		};
+
+		msensor@1 {
+			sensor-name = <0x02>;
+			sensor-direction = <0>;
+			sensor-index = <1>;
+			sensor-type = <2>;
+			parameter-number = <18>;
+			soft-mag-parameter = <9952 0 926 0 308 0 1316 0 6893 0 5 1 649 0 1665 1 9370 0>;
+		};
+
+		lsensor@0 {
+			sensor-name = <0x08>;
+			sensor-index = <0>;
+			sensor-type = <3>;
+			bus-number = <2>;
+			irq-number = <142>;
+			als-type = <2>;
+			is-unit-device = <1>;
+			is-als-dri = <1>;
+			als-factor = <110>;
+			is_als_initialed = <0>;
+			als_buffer_length = <8>;
+		};
+
+		psensor@0 {
+			sensor-name = <0x08>;
+			sensor-index = <0>;
+			sensor-type = <4>;
+			bus-number = <2>;
+			irq-number = <142>;
+			ps-cail-type = <1>;
+			ps-type = <1>;
+			is_ps_initialzed = <0>;
+			parameter-number = <2>;
+			sensor-reg = <0x81 0x70>;
+		};
+
+		pickup_detect {
+			sensor-type = <0>;
+			is-virtual-sensor;
+			is-need-prox = <1>;
+			prox-type = <0>;
+		};
+
+		lux_aod {
+			sensor-type = <1>;
+			is-virtual-sensor;
+			thrd-low = <30>;
+			thrd-high = <300>;
+			als-type = <1>;
+		};
+
+		fp_display {
+			sensor-type = <3>;
+			is-virtual-sensor;
+			prox-type = <0>;
+		};
+
+		free_fall {
+			sensor-type = <4>;
+			is-virtual-sensor;
+		};
+	};
+
 	thermal-zones {
 		camera-thermal {
 			polling-delay-passive = <0>;
