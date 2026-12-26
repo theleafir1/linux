@@ -5,6 +5,7 @@
 
 /dts-v1/;
 
+#include <dt-bindings/clock/qcom,rpmh.h>
 #include <dt-bindings/iio/qcom,spmi-adc7-pm7325.h>
 #include <dt-bindings/iio/qcom,spmi-adc7-pm8350b.h>
 #include <dt-bindings/iio/qcom,spmi-adc7-pmk8350.h>
@@ -1372,6 +1373,24 @@
 	status = "okay";
 };
 
+&i2c9 {
+	clock-frequency = <400000>;
+	status = "okay";
+
+	/* ST21NFC family, raw NCI (no NDLC) */
+	nfc@8 {
+		compatible = "st,st21nfcd";
+		reg = <0x08>;
+
+		interrupts-extended = <&tlmm 41 IRQ_TYPE_LEVEL_HIGH>;
+		reset-gpios = <&tlmm 38 GPIO_ACTIVE_LOW>;
+		clocks = <&rpmhcc RPMH_LN_BB_CLK3>;
+
+		pinctrl-0 = <&nfc_int_default>, <&nfc_reset_default>;
+		pinctrl-names = "default";
+	};
+};
+
 &i2c13 {
 	status = "okay";
 	clock-frequency = <400000>;
@@ -1489,6 +1508,20 @@
 	sde_te_sleep: sde-te-sleep-state {
 		pins = "gpio80";
 		function = "mdp_vsync";
+		drive-strength = <2>;
+		bias-pull-down;
+	};
+
+	nfc_reset_default: nfc-reset-default-state {
+		pins = "gpio38";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	nfc_int_default: nfc-int-default-state {
+		pins = "gpio41";
+		function = "gpio";
 		drive-strength = <2>;
 		bias-pull-down;
 	};
