@@ -972,6 +972,16 @@
 				remote-endpoint = <&main_ep>;
 			};
 		};
+
+		port@2 {
+			reg = <2>;
+
+			csiphy2_ep: endpoint {
+				clock-lanes = <7>;
+				data-lanes = <0 1 2 3>;
+				remote-endpoint = <&wide_ep>;
+			};
+		};
 	};
 };
 
@@ -1021,6 +1031,34 @@
 
 &cci0_i2c1 {
 	clock-frequency = <400000>;
+
+	camera@22 {
+		compatible = "hynix,hi846";
+		reg = <0x22>;
+
+		clocks = <&camcc CAM_CC_MCLK1_CLK>;
+		assigned-clocks = <&camcc CAM_CC_MCLK1_CLK>;
+		assigned-clock-rates = <24000000>;
+
+		reset-gpios = <&tlmm 21 GPIO_ACTIVE_LOW>;
+		pinctrl-0 = <&cam_mclk1_default>, <&cam1_reset_default>;
+		pinctrl-names = "default";
+
+		vdda-supply = <&vreg_l4p>;
+		vddd-supply = <&vreg_l2p>;
+		vddio-supply = <&vreg_l2c_1p8>;
+
+		orientation = <1>;
+		rotation = <270>;
+
+		port {
+			wide_ep: endpoint {
+				data-lanes = <1 2 3 4>;
+				link-frequencies = /bits/ 64 <360000000>;
+				remote-endpoint = <&csiphy2_ep>;
+			};
+		};
+	};
 };
 
 &cci1 {
@@ -1129,8 +1167,8 @@
 
 			vreg_l2p: ldo2 {
 				regulator-name = "vreg_l2p";
-				regulator-min-microvolt = <950000>;
-				regulator-max-microvolt = <1200000>;
+				regulator-min-microvolt = <1104000>;
+				regulator-max-microvolt = <1104000>;
 			};
 
 			vreg_l3p: ldo3 {
@@ -1141,8 +1179,8 @@
 
 			vreg_l4p: ldo4 {
 				regulator-name = "vreg_l4p";
-				regulator-min-microvolt = <2700000>;
-				regulator-max-microvolt = <2900000>;
+				regulator-min-microvolt = <2800000>;
+				regulator-max-microvolt = <2800000>;
 			};
 
 			vreg_l5p: ldo5 {
@@ -1651,6 +1689,13 @@
 
 	cam0_reset_default: cam0-reset-default-state {
 		pins = "gpio20";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	cam1_reset_default: cam1-reset-default-state {
+		pins = "gpio21";
 		function = "gpio";
 		drive-strength = <2>;
 		bias-disable;
