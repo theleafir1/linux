@@ -706,8 +706,8 @@
 
 		vreg_l16b_1p2: ldo16 {
 			regulator-name = "vreg_l16b_1p2";
-			regulator-min-microvolt = <1100000>;
-			regulator-max-microvolt = <1300000>;
+			regulator-min-microvolt = <1104000>;
+			regulator-max-microvolt = <1104000>;
 			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
 		};
 
@@ -952,6 +952,16 @@
 	ports {
 		#address-cells = <1>;
 		#size-cells = <0>;
+
+		port@0 {
+			reg = <0>;
+
+			csiphy0_ep: endpoint {
+				clock-lanes = <7>;
+				data-lanes = <0 1 2 3>;
+				remote-endpoint = <&front_ep>;
+			};
+		};
 	};
 };
 
@@ -973,6 +983,34 @@
 
 &cci1_i2c1 {
 	clock-frequency = <400000>;
+
+	camera@10 {
+		compatible = "sony,imx615";
+		reg = <0x10>;
+
+		clocks = <&camcc CAM_CC_MCLK2_CLK>;
+		assigned-clocks = <&camcc CAM_CC_MCLK2_CLK>;
+		assigned-clock-rates = <24000000>;
+
+		reset-gpios = <&tlmm 77 GPIO_ACTIVE_LOW>;
+		pinctrl-0 = <&cam_mclk2_default>, <&cam2_reset_default>;
+		pinctrl-names = "default";
+
+		avdd-supply = <&vreg_l7p>;
+		dvdd-supply = <&vreg_l16b_1p2>;
+		dovdd-supply = <&vreg_l2c_1p8>;
+
+		orientation = <0>;
+		rotation = <90>;
+
+		port {
+			front_ep: endpoint {
+				data-lanes = <1 2 3 4>;
+				link-frequencies = /bits/ 64 <343000000>;
+				remote-endpoint = <&csiphy0_ep>;
+			};
+		};
+	};
 };
 
 &gcc {
@@ -1075,8 +1113,8 @@
 
 			vreg_l7p: ldo7 {
 				regulator-name = "vreg_l7p";
-				regulator-min-microvolt = <2700000>;
-				regulator-max-microvolt = <3000000>;
+				regulator-min-microvolt = <2800000>;
+				regulator-max-microvolt = <2800000>;
 			};
 		};
 	};
@@ -1558,6 +1596,13 @@
 	 */
 	gpio-reserved-ranges = <32 2>, <48 4>, <56 4>;
     
+	cam2_reset_default: cam2-reset-default-state {
+		pins = "gpio77";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
 	bt_uart_sleep_cts: bt-uart-sleep-cts-state {
 		pins = "gpio28";
 		function = "gpio";
