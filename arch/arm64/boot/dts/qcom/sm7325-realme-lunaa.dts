@@ -982,6 +982,16 @@
 				remote-endpoint = <&wide_ep>;
 			};
 		};
+
+		port@3 {
+			reg = <3>;
+
+			csiphy3_ep: endpoint {
+				clock-lanes = <7>;
+				data-lanes = <0>;
+				remote-endpoint = <&macro_ep>;
+			};
+		};
 	};
 };
 
@@ -1056,6 +1066,33 @@
 				data-lanes = <1 2 3 4>;
 				link-frequencies = /bits/ 64 <360000000>;
 				remote-endpoint = <&csiphy2_ep>;
+			};
+		};
+	};
+
+	camera@3d {
+		compatible = "ovti,ov02b10";
+		reg = <0x3d>;
+
+		clocks = <&camcc CAM_CC_MCLK3_CLK>;
+		assigned-clocks = <&camcc CAM_CC_MCLK3_CLK>;
+		assigned-clock-rates = <24000000>;
+
+		reset-gpios = <&tlmm 78 GPIO_ACTIVE_LOW>;
+		pinctrl-0 = <&cam_mclk3_default>, <&cam3_reset_default>;
+		pinctrl-names = "default";
+
+		avdd-supply = <&vreg_l4p>;
+		dovdd-supply = <&vreg_l2c_1p8>;
+
+		orientation = <1>;
+		rotation = <270>;
+
+		port {
+			macro_ep: endpoint {
+				data-lanes = <1>;
+				link-frequencies = /bits/ 64 <330000000>;
+				remote-endpoint = <&csiphy3_ep>;
 			};
 		};
 	};
@@ -1697,6 +1734,20 @@
 	cam1_reset_default: cam1-reset-default-state {
 		pins = "gpio21";
 		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	cam3_reset_default: cam3-reset-default-state {
+		pins = "gpio78";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	cam_mclk3_default: cam-mclk3-default-state {
+		pins = "gpio67";
+		function = "cam_mclk";
 		drive-strength = <2>;
 		bias-disable;
 	};
