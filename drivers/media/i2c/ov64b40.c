@@ -3358,6 +3358,7 @@ static int ov64b40_identify(struct ov64b40 *s)
 static int ov64b40_probe(struct i2c_client *client)
 {
 	struct device *dev = &client->dev;
+	const char *position;
 	struct ov64b40 *s;
 	int i, ret;
 
@@ -3397,6 +3398,9 @@ static int ov64b40_probe(struct i2c_client *client)
 		return dev_err_probe(dev, ret, "failed to get supplies\n");
 
 	v4l2_i2c_subdev_init(&s->sd, client, &ov64b40_subdev_ops);
+	if (!device_property_read_string(dev, "label", &position))
+		snprintf(s->sd.name, sizeof(s->sd.name), "ov64b-%s %d-%04x",
+			 position, i2c_adapter_id(client->adapter), client->addr);
 
 	ret = ov64b40_power_on(dev);
 	if (ret)

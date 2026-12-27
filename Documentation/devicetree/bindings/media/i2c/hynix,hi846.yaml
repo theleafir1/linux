@@ -24,6 +24,8 @@ properties:
   reg:
     maxItems: 1
 
+  label: true
+
   clocks:
     items:
       - description: Reference to the mclk clock.

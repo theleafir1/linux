@@ -692,6 +692,7 @@ static int imx615_identify(struct imx615 *s)
 static int imx615_probe(struct i2c_client *client)
 {
 	struct device *dev = &client->dev;
+	const char *position;
 	struct imx615 *s;
 	int i, ret;
 
@@ -731,6 +732,9 @@ static int imx615_probe(struct i2c_client *client)
 		return dev_err_probe(dev, ret, "failed to get supplies\n");
 
 	v4l2_i2c_subdev_init(&s->sd, client, &imx615_subdev_ops);
+	if (!device_property_read_string(dev, "label", &position))
+		snprintf(s->sd.name, sizeof(s->sd.name), "imx615-%s %d-%04x",
+			 position, i2c_adapter_id(client->adapter), client->addr);
 
 	ret = imx615_power_on(dev);
 	if (ret)

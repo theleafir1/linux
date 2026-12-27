@@ -1004,6 +1004,7 @@
 
 	camera@36 {
 		compatible = "ovti,ov64b40";
+		label = "main";
 		reg = <0x36>;
 
 		clocks = <&camcc CAM_CC_MCLK0_CLK>;
@@ -1044,6 +1045,7 @@
 
 	camera@22 {
 		compatible = "hynix,hi846";
+		label = "wide";
 		reg = <0x22>;
 
 		clocks = <&camcc CAM_CC_MCLK1_CLK>;
@@ -1072,6 +1074,7 @@
 
 	camera@3d {
 		compatible = "ovti,ov02b10";
+		label = "macro";
 		reg = <0x3d>;
 
 		clocks = <&camcc CAM_CC_MCLK3_CLK>;
@@ -1107,6 +1110,7 @@
 
 	camera@10 {
 		compatible = "sony,imx615";
+		label = "front";
 		reg = <0x10>;
 
 		clocks = <&camcc CAM_CC_MCLK2_CLK>;

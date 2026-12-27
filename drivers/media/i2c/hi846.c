@@ -2715,6 +2715,7 @@ check_hwcfg_error:
 static int hi846_probe(struct i2c_client *client)
 {
 	struct hi846 *hi846;
+	const char *position;
 	int ret;
 	int i;
 	u32 mclk_freq;
@@ -2756,6 +2757,10 @@ static int hi846_probe(struct i2c_client *client)
 		return ret;
 
 	v4l2_i2c_subdev_init(&hi846->sd, client, &hi846_subdev_ops);
+	if (!device_property_read_string(&client->dev, "label", &position))
+		snprintf(hi846->sd.name, sizeof(hi846->sd.name),
+			 "hi846-%s %d-%04x", position,
+			 i2c_adapter_id(client->adapter), client->addr);
 	hi846->sd.internal_ops = &hi846_internal_ops;
 
 	mutex_init(&hi846->mutex);
