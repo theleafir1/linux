@@ -8,6 +8,7 @@
 #include <linux/io.h>
 #include <linux/interrupt.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
 #include <linux/pm_runtime.h>
@@ -127,6 +128,7 @@ struct cci {
 	const struct cci_data *data;
 	struct clk_bulk_data *clocks;
 	int nclocks;
+	struct mutex lock;	/* serializes transfers of both masters */
 	struct cci_master master[NUM_MASTERS];
 };
 
@@ -428,6 +430,8 @@ static int cci_xfer(struct i2c_adapter *adap, struct i2c_msg msgs[], int num)
 	if (ret < 0)
 		goto err;
 
+	mutex_lock(&cci->lock);
+
 	for (i = 0; i < num; i++) {
 		if (msgs[i].flags & I2C_M_RD)
 			ret = cci_i2c_read(cci, cci_master->master,
@@ -444,6 +448,8 @@ static int cci_xfer(struct i2c_adapter *adap, struct i2c_msg msgs[], int num)
 
 	if (!ret)
 		ret = num;
+
+	mutex_unlock(&cci->lock);
 
 err:
 	pm_runtime_put_autosuspend(cci->dev);
@@ -515,6 +521,9 @@ static int cci_probe(struct platform_device *pdev)
 		return -ENOMEM;
 
 	cci->dev = dev;
+	ret = devm_mutex_init(dev, &cci->lock);
+	if (ret)
+		return ret;
 	platform_set_drvdata(pdev, cci);
 	cci->data = device_get_match_data(dev);
 	if (!cci->data)
