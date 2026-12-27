@@ -962,6 +962,16 @@
 				remote-endpoint = <&front_ep>;
 			};
 		};
+
+		port@1 {
+			reg = <1>;
+
+			csiphy1_ep: endpoint {
+				clock-lanes = <7>;
+				data-lanes = <0 1 2 3>;
+				remote-endpoint = <&main_ep>;
+			};
+		};
 	};
 };
 
@@ -971,6 +981,42 @@
 
 &cci0_i2c0 {
 	clock-frequency = <400000>;
+
+	camera@36 {
+		compatible = "ovti,ov64b40";
+		reg = <0x36>;
+
+		clocks = <&camcc CAM_CC_MCLK0_CLK>;
+		assigned-clocks = <&camcc CAM_CC_MCLK0_CLK>;
+		assigned-clock-rates = <24000000>;
+
+		reset-gpios = <&tlmm 20 GPIO_ACTIVE_LOW>;
+		pinctrl-0 = <&cam_mclk0_default>, <&cam0_reset_default>;
+		pinctrl-names = "default";
+
+		avdd-supply = <&vreg_l3p>;
+		dvdd-supply = <&vreg_l1p>;
+		dovdd-supply = <&vreg_l2c_1p8>;
+
+		orientation = <1>;
+		rotation = <270>;
+		lens-focus = <&main_vcm>;
+
+		port {
+			main_ep: endpoint {
+				data-lanes = <1 2 3 4>;
+				link-frequencies = /bits/ 64 <849600000>;
+				remote-endpoint = <&csiphy1_ep>;
+			};
+		};
+	};
+
+	main_vcm: actuator@74 {
+		compatible = "asahi-kasei,ak7375";
+		reg = <0x74>;
+		vdd-supply = <&vreg_l6p>;
+		vio-supply = <&vreg_l2c_1p8>;
+	};
 };
 
 &cci0_i2c1 {
@@ -1077,8 +1123,8 @@
 		regulators {
 			vreg_l1p: ldo1 {
 				regulator-name = "vreg_l1p";
-				regulator-min-microvolt = <1000000>;
-				regulator-max-microvolt = <1200000>;
+				regulator-min-microvolt = <1120000>;
+				regulator-max-microvolt = <1120000>;
 			};
 
 			vreg_l2p: ldo2 {
@@ -1089,8 +1135,8 @@
 
 			vreg_l3p: ldo3 {
 				regulator-name = "vreg_l3p";
-				regulator-min-microvolt = <2700000>;
-				regulator-max-microvolt = <3000000>;
+				regulator-min-microvolt = <2800000>;
+				regulator-max-microvolt = <2800000>;
 			};
 
 			vreg_l4p: ldo4 {
@@ -1107,8 +1153,8 @@
 
 			vreg_l6p: ldo6 {
 				regulator-name = "vreg_l6p";
-				regulator-min-microvolt = <2700000>;
-				regulator-max-microvolt = <2900000>;
+				regulator-min-microvolt = <2800000>;
+				regulator-max-microvolt = <2800000>;
 			};
 
 			vreg_l7p: ldo7 {
@@ -1598,6 +1644,13 @@
     
 	cam2_reset_default: cam2-reset-default-state {
 		pins = "gpio77";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	cam0_reset_default: cam0-reset-default-state {
+		pins = "gpio20";
 		function = "gpio";
 		drive-strength = <2>;
 		bias-disable;
