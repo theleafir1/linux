@@ -430,6 +430,55 @@ static const struct of_device_id qcom_smmu_client_of_match[] __maybe_unused = {
 	{ }
 };
 
+/*
+ * Page tables of a domain used by a content protection VMID have to be
+ * readable by that VMID, as the downstream kernel arranges for its
+ * "secure context banks". Assigning sleeps, so these domains must only be
+ * mapped from process context.
+ */
+static void *qcom_smmu_cp_pgtable_alloc(void *cookie, size_t size, gfp_t gfp)
+{
+	const struct qcom_scm_vmperm perms[] = {
+		{ QCOM_SCM_VMID_HLOS, QCOM_SCM_PERM_RW },
+		{ QCOM_SCM_VMID_CP_NON_PIXEL, QCOM_SCM_PERM_READ },
+	};
+	unsigned int order = get_order(size);
+	u64 src = BIT_ULL(QCOM_SCM_VMID_HLOS);
+	void *p;
+	int ret;
+
+	p = (void *)__get_free_pages(GFP_KERNEL | __GFP_ZERO, order);
+	if (!p)
+		return NULL;
+
+	ret = qcom_scm_assign_mem(virt_to_phys(p), PAGE_SIZE << order, &src,
+				  perms, ARRAY_SIZE(perms));
+	if (ret) {
+		free_pages((unsigned long)p, order);
+		return NULL;
+	}
+
+	return p;
+}
+
+static void qcom_smmu_cp_pgtable_free(void *cookie, void *p, size_t size)
+{
+	const struct qcom_scm_vmperm hlos = {
+		QCOM_SCM_VMID_HLOS, QCOM_SCM_PERM_RWX,
+	};
+	unsigned int order = get_order(size);
+	u64 src = BIT_ULL(QCOM_SCM_VMID_HLOS) |
+		  BIT_ULL(QCOM_SCM_VMID_CP_NON_PIXEL);
+
+	if (qcom_scm_assign_mem(virt_to_phys(p), PAGE_SIZE << order, &src,
+				&hlos, 1)) {
+		pr_err("leaking protected page table\n");
+		return;
+	}
+
+	free_pages((unsigned long)p, order);
+}
+
 static int qcom_smmu_init_context(struct arm_smmu_domain *smmu_domain,
 		struct io_pgtable_cfg *pgtbl_cfg, struct device *dev)
 {
@@ -439,6 +488,12 @@ static int qcom_smmu_init_context(struct arm_smmu_domain *smmu_domain,
 	int cbndx = smmu_domain->cfg.cbndx;
 
 	smmu_domain->cfg.flush_walk_prefer_tlbiasid = true;
+
+	if (dev->of_node &&
+	    of_device_is_compatible(dev->of_node, "qcom,venus-secure-nonpixel")) {
+		pgtbl_cfg->alloc = qcom_smmu_cp_pgtable_alloc;
+		pgtbl_cfg->free = qcom_smmu_cp_pgtable_free;
+	}
 
 	client_match = qsmmu->data->client_match;
 

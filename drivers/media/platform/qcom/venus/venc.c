@@ -658,6 +658,19 @@ static void venc_pm_touch(struct venus_inst *inst)
 	pm_runtime_mark_last_busy(inst->core->dev_enc);
 }
 
+/* The stock driver sends the VPP pipe count for encoder sessions too */
+static int venc_set_work_route(struct venus_inst *inst)
+{
+	struct hfi_video_work_route wr;
+
+	if (!IS_IRIS2_1(inst->core))
+		return 0;
+
+	wr.video_work_route = inst->core->res->num_vpp_pipes;
+
+	return hfi_session_set_property(inst, HFI_PROPERTY_PARAM_WORK_ROUTE, &wr);
+}
+
 static int venc_set_properties(struct venus_inst *inst)
 {
 	struct venc_controls *ctr = &inst->controls.enc;
@@ -676,6 +689,10 @@ static int venc_set_properties(struct venus_inst *inst)
 	int ret;
 
 	ret = venus_helper_set_work_mode(inst);
+	if (ret)
+		return ret;
+
+	ret = venc_set_work_route(inst);
 	if (ret)
 		return ret;
 

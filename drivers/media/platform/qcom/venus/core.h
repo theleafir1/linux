@@ -191,6 +191,8 @@ struct venus_format {
  * @hwmode_dev:	a flag indicating that HW_CTRL_TRIGGER is used in clock driver
  */
 struct venus_core {
+	/* second context bank, for buffers of the non-pixel CP VMID */
+	struct device *np_dev;
 	void __iomem *base;
 	void __iomem *vbif_base;
 	void __iomem *cpu_base;

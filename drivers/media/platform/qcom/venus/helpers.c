@@ -3,7 +3,9 @@
  * Copyright (c) 2012-2016, The Linux Foundation. All rights reserved.
  * Copyright (C) 2017 Linaro Ltd.
  */
+#include <linux/firmware/qcom/qcom_scm.h>
 #include <linux/idr.h>
+#include <linux/iommu.h>
 #include <linux/list.h>
 #include <linux/mutex.h>
 #include <linux/slab.h>
@@ -36,7 +38,55 @@ struct intbuf {
 	unsigned long attrs;
 	enum dpb_buf_owner owned_by;
 	u32 dpb_out_tag;
+	struct device *dev;
+	phys_addr_t cp_phys;
+	u64 cp_owners;
 };
+
+/* Hand a physically contiguous buffer over to the non-pixel CP VMID */
+static int intbuf_protect(struct venus_core *core, struct intbuf *buf)
+{
+	const struct qcom_scm_vmperm dst = {
+		.vmid = QCOM_SCM_VMID_CP_NON_PIXEL,
+		.perm = QCOM_SCM_PERM_RW,
+	};
+	u64 owners = BIT_ULL(QCOM_SCM_VMID_HLOS);
+	phys_addr_t phys;
+	int ret;
+
+	phys = iommu_iova_to_phys(iommu_get_domain_for_dev(buf->dev), buf->da);
+	if (!phys)
+		return -EFAULT;
+
+	ret = qcom_scm_assign_mem(phys, PAGE_ALIGN(buf->size), &owners, &dst, 1);
+	if (ret) {
+		dev_err(core->dev, "CP assign failed: %d\n", ret);
+		return ret;
+	}
+
+	buf->cp_phys = phys;
+	buf->cp_owners = owners;
+
+	return 0;
+}
+
+static void intbuf_free(struct venus_core *core, struct intbuf *buf)
+{
+	const struct qcom_scm_vmperm hlos = {
+		.vmid = QCOM_SCM_VMID_HLOS,
+		.perm = QCOM_SCM_PERM_RWX,
+	};
+
+	if (buf->cp_phys &&
+	    qcom_scm_assign_mem(buf->cp_phys, PAGE_ALIGN(buf->size),
+				&buf->cp_owners, &hlos, 1)) {
+		dev_err(core->dev, "leaking protected buffer\n");
+		return;
+	}
+
+	dma_free_attrs(buf->dev ?: core->dev, buf->size, buf->va, buf->da,
+		       buf->attrs);
+}
 
 bool venus_helper_check_codec(struct venus_inst *inst, u32 v4l2_pixfmt)
 {
@@ -258,11 +308,25 @@ static int intbufs_set_buffer(struct venus_inst *inst, u32 type)
 		buf->size = bufreq.size;
 		buf->attrs = DMA_ATTR_WRITE_COMBINE |
 			     DMA_ATTR_NO_KERNEL_MAPPING;
-		buf->va = dma_alloc_attrs(dev, buf->size, &buf->da, GFP_KERNEL,
-					  buf->attrs);
+		/* stock keeps the encoder persist buffer in the CP context bank */
+		buf->dev = dev;
+		if (inst->session_type == VIDC_SESSION_TYPE_ENC &&
+		    type == HFI_BUFFER_INTERNAL_PERSIST && core->np_dev) {
+			buf->dev = core->np_dev;
+			buf->attrs |= DMA_ATTR_FORCE_CONTIGUOUS;
+		}
+
+		buf->va = dma_alloc_attrs(buf->dev, buf->size, &buf->da,
+					  GFP_KERNEL, buf->attrs);
 		if (!buf->va) {
 			ret = -ENOMEM;
 			goto fail;
+		}
+
+		if (buf->dev != dev) {
+			ret = intbuf_protect(core, buf);
+			if (ret)
+				goto dma_free;
 		}
 
 		memset(&bd, 0, sizeof(bd));
@@ -283,7 +347,7 @@ static int intbufs_set_buffer(struct venus_inst *inst, u32 type)
 	return 0;
 
 dma_free:
-	dma_free_attrs(dev, buf->size, buf->va, buf->da, buf->attrs);
+	intbuf_free(core, buf);
 fail:
 	kfree(buf);
 	return ret;
@@ -305,8 +369,7 @@ static int intbufs_unset_buffers(struct venus_inst *inst)
 		ret = hfi_session_unset_buffers(inst, &bd);
 
 		list_del_init(&buf->list);
-		dma_free_attrs(inst->core->dev, buf->size, buf->va, buf->da,
-			       buf->attrs);
+		intbuf_free(inst->core, buf);
 		kfree(buf);
 	}
 

@@ -3,6 +3,8 @@
  * Copyright (c) 2012-2016, The Linux Foundation. All rights reserved.
  * Copyright (C) 2017 Linaro Ltd.
  */
+#include <linux/of_device.h>
+#include <linux/iommu.h>
 #include <linux/init.h>
 #include <linux/interconnect.h>
 #include <linux/io.h>
@@ -377,6 +379,39 @@ static int venus_add_dynamic_nodes(struct venus_core *core)
 static void venus_remove_dynamic_nodes(struct venus_core *core) {}
 #endif
 
+static void venus_add_nonpixel(struct venus_core *core)
+{
+	struct platform_device_info info = { };
+	struct platform_device *pdev;
+	struct device_node *np;
+
+	np = of_get_child_by_name(core->dev->of_node, "video-nonpixel");
+	if (!np)
+		return;
+
+	info.fwnode = &np->fwnode;
+	info.parent = core->dev;
+	info.name = "video-nonpixel";
+	info.dma_mask = DMA_BIT_MASK(32);
+
+	pdev = platform_device_register_full(&info);
+	if (IS_ERR(pdev))
+		goto out;
+
+	pdev->dev.of_node = np;
+	if (of_dma_configure(&pdev->dev, np, true) ||
+	    !iommu_get_domain_for_dev(&pdev->dev) ||
+	    dma_set_mask_and_coherent(&pdev->dev, core->res->cp_size - 1)) {
+		dev_err(core->dev, "failed to set up the non-pixel domain\n");
+		platform_device_unregister(pdev);
+		goto out;
+	}
+
+	core->np_dev = &pdev->dev;
+out:
+	of_node_put(np);
+}
+
 static int venus_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
@@ -455,6 +490,8 @@ static int venus_probe(struct platform_device *pdev)
 	ret = pm_runtime_get_sync(dev);
 	if (ret < 0)
 		goto err_runtime_disable;
+
+	venus_add_nonpixel(core);
 
 	ret = venus_firmware_init(core);
 	if (ret)
@@ -549,6 +586,9 @@ static void venus_remove(struct platform_device *pdev)
 	of_platform_depopulate(dev);
 
 	venus_firmware_deinit(core);
+
+	if (core->np_dev)
+		platform_device_unregister(to_platform_device(core->np_dev));
 
 	venus_remove_dynamic_nodes(core);
 

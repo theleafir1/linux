@@ -2008,6 +2008,12 @@
 &venus {
 	firmware-name = "qcom/sm7325/realme/lunaa/vpu20_1v.mbn";
 	status = "okay";
+
+	/* separate context bank, like secure_non_pixel_cb in the stock DT */
+	video-nonpixel {
+		compatible = "qcom,venus-secure-nonpixel";
+		iommus = <&apps_smmu 0x2184 0x20>;
+	};
 };
 
 &wifi {
